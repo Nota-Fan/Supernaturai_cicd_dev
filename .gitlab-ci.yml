@@ -5,7 +5,7 @@ hello_ci_job:
   stage: check
   image: alpine:latest
   script:
-    - echo "Pipeline started!"
+    - echo "Pipeline started"
     - uname -a
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
