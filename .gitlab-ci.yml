@@ -1,10 +1,10 @@
 stages:
 - check
 hello_ci_job:
-stage: check
-image: alpine:latest
-script:
-- echo "Конвейер запущен!"
-- uname -a
-rules:
-- if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  stage: check
+  image: alpine:latest
+  script:
+    - echo "Конвейер запущен!"
+    - uname -a
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
