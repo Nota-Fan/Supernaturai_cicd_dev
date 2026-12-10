@@ -1,11 +1,27 @@
 stages:
-  - check
+  - test
+  - sbom
+  - scan
+  - policy
 
 hello_ci_job:
-  stage: check
+  stage: test
   image: alpine:latest
   script:
     - echo "Pipeline started"
     - uname -a
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+generate_sbom:
+  stage: sbom
+  image:
+    name: aquasec/trivy:latest 
+    entrypoint: [""]
+  script: 
+    - trivy fs --format cyclonedx --output sbom.cdx.json . 
+  artifacts:
+   paths:
+     - sbom.cdx.json
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
