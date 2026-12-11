@@ -2,7 +2,11 @@ package security
 
 import rego.v1
 
-default allow := true
+default allow := false
+
+allow if {
+    count(deny) == 0
+}
 
 # Блокируем сборку, если Trivy нашел критические уязвимости (CRITICAL)
 deny contains msg if {
