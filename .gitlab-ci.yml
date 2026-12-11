@@ -47,8 +47,7 @@ policy_gate3:
    name: openpolicyagent/opa:latest-debug
    entrypoint: [""]
   script:
-     script:
-     - opa eval --data policies/policy.rego --input trivy-report.json "data.security.deny"
-     - opa eval --fail --data policies/policy.rego --input trivy-report.json "data.security.allow"
+   - opa eval --data policies/policy.rego --input trivy-report.json "data.security.deny"
+   - opa eval --fail --data policies/policy.rego --input trivy-report.json "data.security.allow"
   rules:
    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
