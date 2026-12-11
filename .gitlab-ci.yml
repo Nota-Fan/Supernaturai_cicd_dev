@@ -26,7 +26,7 @@ generate_sbom:
    paths:
      - sbom.cdx.json
   rules:
-    - if: $CI _PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
 vulnar_scan:
   stage: vuln_scan
@@ -36,7 +36,7 @@ vulnar_scan:
   script:
    - trivy fs --format json --output trivy-report.json .
   artifacts:
-  paths:
+    paths:
     - trivy-report.json
   rules:
    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
