@@ -44,7 +44,7 @@ vulnar_scan:
 policy_gate3:
   stage: policy_gate
   image:
-   name: openpolicyagent/opa:latest
+   name: openpolicyagent/opa:latest-debug
    entrypoint: [""]
   script:
    - opa eval --fail-defined --data policies/policy.rego --input trivy-report.json "data.security.deny"
