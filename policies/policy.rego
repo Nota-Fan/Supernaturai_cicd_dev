@@ -1,9 +1,11 @@
 package security
 
-default allow = true
+import rego.v1
+
+default allow := true
 
 # Блокируем сборку, если Trivy нашел критические уязвимости (CRITICAL)
-deny[msg] {
+deny contains msg if {
     result := input.Results[_]
     vuln := result.Vulnerabilities[_]
     vuln.Severity == "CRITICAL"
