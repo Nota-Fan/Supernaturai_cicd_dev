@@ -1,20 +1,22 @@
 stages:
-  - test
-  - sbom
-  - scan
-  - policy
+  - test_and_lint
+  - build_and_sbom
+  - vuln_scan
+  - policy_gate
 
-hello_ci_job:
-  stage: test
-  image: alpine:latest
+linit_and_test:
+  stage: test_and_lint
+  image: python:3.11-slim
   script:
-    - echo "Pipeline started"
-    - uname -a
+  - pip install --no-cache-dir pylint pytest
+  - if [ -f app/requirements.txt ]; then pip install --no-cache-dir -r app/requirements.txt; fi
+  - PYTHONPATH=. pylint app/*.py
+  - PYTHONPATH=. pytest app/
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
 generate_sbom:
-  stage: sbom
+  stage: build_and_sbom
   image:
     name: aquasec/trivy:latest 
     entrypoint: [""]
@@ -25,3 +27,27 @@ generate_sbom:
      - sbom.cdx.json
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+vulnar_scan:
+  stage: vuln_scan
+  image:
+   name: aquasec/trivy:latest 
+   entrypoint: [""]
+  script:
+   - trivy fs --timeout 15m --format json --output trivy-report.json .
+  artifacts:
+    paths:
+    - trivy-report.json
+  rules:
+   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+policy_gate3:
+  stage: policy_gate
+  image:
+   name: openpolicyagent/opa:latest-debug
+   entrypoint: [""]
+  script:
+   - opa eval --data policies/policy.rego --input trivy-report.json "data.security.deny"
+   - opa eval --fail --data policies/policy.rego --input trivy-report.json "data.security.allow"
+  rules:
+   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
