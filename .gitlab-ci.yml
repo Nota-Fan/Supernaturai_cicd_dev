@@ -10,8 +10,8 @@ linit_and_test:
   script:
   - pip install --no-cache-dir pylint pytest
   - if [ -f app/requirements.txt ]; then pip install --no-cache-dir -r app/requirements.txt; fi
-  - pylint app/*.py
-  - pytest app/
+  - PYTHONPATH=. pylint app/*.py
+  - PYTHONPATH=. pytest app/
   rules:
   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
