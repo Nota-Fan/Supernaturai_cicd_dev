@@ -66,6 +66,7 @@ policy_gate3:
       }
       json.dump(merged, open("opa-input.json", "w"))
       '
+    - ./opa eval --data policies/policy.rego --input opa-input.json "data.security.warn"
     - ./opa eval --data policies/policy.rego --input opa-input.json "data.security.deny"
     - ./opa eval --fail --data policies/policy.rego --input opa-input.json "data.security.allow"
   rules:

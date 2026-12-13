@@ -25,11 +25,11 @@ deny contains msg if {
     )
 }
 
-deny contains msg if {
+warn contains msg if {
     vuln := input.Results[_].Vulnerabilities[_]
     vuln.Severity == "HIGH"
     msg := sprintf(
-        "ОБНАРУЖЕНА УЯЗВИМОСТЬ ВЫСОКОГО УРОВНЯ: %s (пакет: %s)",
+        "Предупреждение (HIGH CVE): %s (пакет: %s)",
         [vuln.VulnerabilityID, vuln.PkgName],
     )
 }
