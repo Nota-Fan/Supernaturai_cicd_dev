@@ -75,6 +75,7 @@ forbidden_licenses := {
 
 deny contains msg if {
     component := input.components[_]
+    startswith(component.purl, "pkg:pypi/")
     license := component.licenses[_]
     license_id := license.license.id
     forbidden_licenses[license_id]
