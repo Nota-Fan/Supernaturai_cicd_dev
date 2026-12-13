@@ -10,18 +10,20 @@ linit_and_test:
   script:
   - pip install --no-cache-dir pylint pytest
   - if [ -f app/requirements.txt ]; then pip install --no-cache-dir -r app/requirements.txt; fi
-  - PYTHONPATH=. pylint app/*.py
-  - PYTHONPATH=. pytest app/
+  - PYTHONPATH=app pylint app/*.py
+  - PYTHONPATH=app pytest app/
   rules:
   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
 generate_sbom:
   stage: build_and_sbom
   image:
-    name: aquasec/trivy:latest 
+    name: aquasec/trivy:latest
     entrypoint: [""]
   script: 
-    - trivy fs --format cyclonedx --output sbom.cdx.json . 
+    - apk add --no-cache docker-cli
+    - docker build -t devsecops-demo:$CI_COMMIT_SHORT_SHA -f app/Dockerfile app/
+    - trivy image --timeout 15m --format cyclonedx --output sbom.cdx.json devsecops-demo:$CI_COMMIT_SHORT_SHA
   artifacts:
    paths:
      - sbom.cdx.json
@@ -34,20 +36,37 @@ vulnar_scan:
    name: aquasec/trivy:latest 
    entrypoint: [""]
   script:
-   - trivy fs --timeout 15m --format json --output trivy-report.json .
+   - apk add --no-cache docker-cli
+   - trivy image --timeout 15m --format json --output trivy-report.json devsecops-demo:$CI_COMMIT_SHORT_SHA
+   - docker inspect devsecops-demo:$CI_COMMIT_SHORT_SHA > image-config.json
   artifacts:
     paths:
     - trivy-report.json
+    - image-config.json
   rules:
    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
 policy_gate3:
   stage: policy_gate
   image:
-   name: openpolicyagent/opa:latest-debug
-   entrypoint: [""]
+   name: python:3.11-slim
   script:
-   - opa eval --data policies/policy.rego --input trivy-report.json "data.security.deny"
-   - opa eval --fail --data policies/policy.rego --input trivy-report.json "data.security.allow"
+    - curl -L -o opa https://github.com/open-policy-agent/opa/releases/download/v1.21.3/opa_linux_amd64_static
+    - chmod +x opa
+    - |
+      python3 -c '
+      import json
+      trivy = json.load(open("trivy-report.json"))
+      sbom = json.load(open("sbom.cdx.json"))
+      img = json.load(open("image-config.json"))[0]
+      merged = {
+          "Results": trivy.get("Results", []),
+          "components": sbom.get("components", []),
+          "config": img.get("Config", {})
+      }
+      json.dump(merged, open("opa-input.json", "w"))
+      '
+    - ./opa eval --data policies/policy.rego --input opa-input.json "data.security.deny"
+    - ./opa eval --fail --data policies/policy.rego --input opa-input.json "data.security.allow"
   rules:
-   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
