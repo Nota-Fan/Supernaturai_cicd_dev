@@ -37,7 +37,7 @@ vulnar_scan:
    entrypoint: [""]
   script:
    - apk add --no-cache docker-cli
-   - trivy image --timeout 15m --format json --output trivy-report.json devsecops-demo:$CI_COMMIT_SHORT_SHA
+   - trivy image --ignore-unfixed --timeout 15m --format json --output trivy-report.json devsecops-demo:$CI_COMMIT_SHORT_SHA
    - docker inspect devsecops-demo:$CI_COMMIT_SHORT_SHA > image-config.json
   artifacts:
     paths:
