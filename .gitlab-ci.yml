@@ -13,8 +13,8 @@ linit_and_test:
   stage: test_and_lint
   image: python:3.11-slim
   script:
-  - pip install --no-cache-dir pylint pytest
-  - if [ -f app/requirements.txt ]; then pip install --no-cache-dir -r app/requirements.txt; fi
+  - pip install pylint pytest
+  - if [ -f app/requirements.txt ]; then pip install -r app/requirements.txt; fi
   - PYTHONPATH=app pylint app/*.py
   - PYTHONPATH=app pytest app/
   rules:
@@ -54,7 +54,7 @@ policy_gate3:
   script:
     - |
      if [ ! -f /cache/opa ]; then
-        python3 -c "import urllib.request; urllib.request.urlretrieve('https://github.com', '/cache/opa')"
+        python3 -c "import urllib.request; urllib.request.urlretrieve('https://github.com/open-policy-agent/opa/releases/download/v1.21.3/opa_linux_amd64_static', '/cache/opa')"
         chmod +x /cache/opa
       fi
     - cp /cache/opa ./opa
