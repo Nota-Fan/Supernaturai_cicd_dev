@@ -1,15 +1,24 @@
 FROM python:3.11-slim
 
+# Устанавливаем переменные окружения для корректной работы Python в контейнере
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
 WORKDIR /app
 
-# Устанавливаем уязвимые библиотеки
-COPY requirements.bad.txt .
-RUN pip install --no-cache-dir -r requirements.bad.txt
+# Создаём непривилегированного системного пользователя appuser
+RUN groupadd -r appgroup && useradd -r -g appgroup appuser
 
+# Копируем и устанавливаем зависимости
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Копируем код приложения и передаём права пользователю appuser
 COPY . .
+RUN chown -R appuser:appgroup /app
 
-# Явный запуск от суперпользователя root (должен блокироваться политикой OPA)
-USER root
+# Переключаемся на непривилегированного пользователя (требование безопасности)
+USER appuser
 
 EXPOSE 8000
 
