@@ -26,7 +26,8 @@ generate_sbom:
     name: docker:24-cli
   script: 
     - docker build -t devsecops-demo:$CI_COMMIT_SHORT_SHA -f app/Dockerfile app/
-    - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/ -v "$PWD":/work -w /work aquasec/trivy:latest image --format cyclonedx --output sbom.cdx.json devsecops-demo:$CI_COMMIT_SHORT_SHA
+    - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/ aquasec/trivy:latest image --format cyclonedx devsecops-demo:$CI_COMMIT_SHORT_SHA > sbom.cdx.json
+
   artifacts:
    paths:
      - sbom.cdx.json
@@ -38,7 +39,7 @@ vulnar_scan:
   image:
    name: docker:24-cli
   script:
-  - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/ -v "$PWD":/work -w /work aquasec/trivy:latest image --ignore-unfixed --format json --output trivy-report.json devsecops-demo:$CI_COMMIT_SHORT_SHA
+  - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/ aquasec/trivy:latest image --ignore-unfixed --format json devsecops-demo:$CI_COMMIT_SHORT_SHA > trivy-report.json
   - docker inspect devsecops-demo:$CI_COMMIT_SHORT_SHA > image-config.json
   artifacts:
     paths:
