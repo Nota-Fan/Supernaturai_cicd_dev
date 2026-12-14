@@ -1,8 +1,13 @@
+variables:
+  TRIVY_CACHE_DIR: "/cache/trivy"
+
 stages:
   - test_and_lint
   - build_and_sbom
   - vuln_scan
   - policy_gate
+  - deploy_stand
+
 
 linit_and_test:
   stage: test_and_lint
@@ -71,3 +76,15 @@ policy_gate3:
     - ./opa eval --fail --data policies/policy.rego --input opa-input.json "data.security.allow"
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  
+deploy_to_stand:
+  stage: deploy_stand
+  image: docker:24-cli
+  script:
+    - docker rm -f app-prod || true
+    - docker run -d --name app-prod --network devsecops-net -p 8000:8000 -e BUILD_SHA=$CI_COMMIT_SHORT_SHA devsecops-demo:$CI_COMMIT_SHORT_SHA
+    - sleep 3
+    - wget -qO- http://app-prod:8000/info
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+ 
