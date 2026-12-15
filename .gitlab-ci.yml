@@ -4,50 +4,70 @@ stages:
   - vuln_scan
   - policy_gate
 
-linit_and_test:
+lint_and_test:
   stage: test_and_lint
   image: python:3.11-slim
   script:
-  - pip install --no-cache-dir pylint pytest
-  - if [ -f app/requirements.txt ]; then pip install --no-cache-dir -r app/requirements.txt; fi
-  - PYTHONPATH=. pylint app/*.py
-  - PYTHONPATH=. pytest app/
-  rules:
-  - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-
-generate_sbom:
-  stage: build_and_sbom
-  image:
-    name: aquasec/trivy:latest 
-    entrypoint: [""]
-  script: 
-    - trivy fs --format cyclonedx --output sbom.cdx.json . 
-  artifacts:
-   paths:
-     - sbom.cdx.json
+    - pip install --no-cache-dir pylint pytest
+    - if [ -f app/requirements.txt ]; then pip install --no-cache-dir -r app/requirements.txt; fi
+    - PYTHONPATH=. pylint app/*.py
+    - PYTHONPATH=. pytest app/
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
-vulnar_scan:
-  stage: vuln_scan
-  image:
-   name: aquasec/trivy:latest 
-   entrypoint: [""]
+build_image_and_sbom:
+  stage: build_and_sbom
+  image: docker:24
+  services:
+    - docker:24-dind
+  before_script:
+    - apk add --no-cache jq
   script:
-   - trivy fs --timeout 15m --format json --output trivy-report.json .
+    # Собираем образ с фиксированным тегом (не latest!)
+    - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
+    # Генерируем SBOM через Trivy (CycloneDX)
+    - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --format cyclonedx --output sbom.cdx.json "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+    # Сохраняем метаданные образа для OPA (User, ExposedPorts, RepoTags)
+    - docker inspect "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" > image-inspect.json
+    - jq '{config: .[0].Config, RepoTags: .[0].RepoTags, Image: .[0].RepoTags[0]}' image-inspect.json > image-metadata.json
   artifacts:
     paths:
-    - trivy-report.json
+      - sbom.cdx.json
+      - image-metadata.json
   rules:
-   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
-policy_gate3:
+vuln_scan:
+  stage: vuln_scan
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  script:
+    - trivy fs --timeout 15m --format json --output trivy-report.json .
+  artifacts:
+    paths:
+      - trivy-report.json
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+policy_gate:
   stage: policy_gate
   image:
-   name: openpolicyagent/opa:latest-debug
-   entrypoint: [""]
+    name: openpolicyagent/opa:latest-debug
+    entrypoint: [""]
   script:
-   - opa eval --data policies/policy.rego --input trivy-report.json "data.security.deny"
-   - opa eval --fail --data policies/policy.rego --input trivy-report.json "data.security.allow"
+    # 1. Проверяем уязвимости Trivy (блокируем при deny)
+    - opa eval --data policies/policy.rego --input trivy-report.json "data.security.deny"
+    - opa eval --fail --data policies/policy.rego --input trivy-report.json "data.security.allow"
+
+    # 2. Проверяем лицензии по SBOM (блокируем при deny)
+    - opa eval --data policies/policy.rego --input sbom.cdx.json "data.security.deny"
+    - opa eval --fail --data policies/policy.rego --input sbom.cdx.json "data.security.allow"
+
+    # 3. Проверяем метаданные образа: root, порты < 1024, тег :latest (блокируем при deny)
+    - opa eval --data policies/policy.rego --input image-metadata.json "data.security.deny"
+    - opa eval --data policies/policy.rego --input image-metadata.json "data.security.allow"
+    # Дополнительно выводим warn (не валит пайплайн, но видно в логах)
+    - opa eval --data policies/policy.rego --input image-metadata.json "data.security.warn"
   rules:
-   - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"

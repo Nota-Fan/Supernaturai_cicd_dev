@@ -1,0 +1,9 @@
+{
+  "config": {
+    "User": "appuser",
+    "Image": "registry.local:5000/app:latest",
+    "ExposedPorts": {
+      "8080/tcp": {}
+    }
+  }
+}
