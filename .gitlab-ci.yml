@@ -26,8 +26,7 @@ generate_sbom:
     name: docker:24-cli
   script: 
     - docker build -t devsecops-demo:$CI_COMMIT_SHORT_SHA -f app/Dockerfile app/
-    - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/ aquasec/trivy:latest image --format cyclonedx devsecops-demo:$CI_COMMIT_SHORT_SHA > sbom.cdx.json
-
+    - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/ -v "$PWD":/work -w /work aquasec/trivy:latest image --format cyclonedx --output sbom.cdx.json devsecops-demo:$CI_COMMIT_SHORT_SHA
   artifacts:
    paths:
      - sbom.cdx.json
@@ -39,7 +38,7 @@ vulnar_scan:
   image:
    name: docker:24-cli
   script:
-  - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/ aquasec/trivy:latest image --ignore-unfixed --format json devsecops-demo:$CI_COMMIT_SHORT_SHA > trivy-report.json
+  - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/ -v "$PWD":/work -w /work aquasec/trivy:latest image --ignore-unfixed --format json --output trivy-report.json devsecops-demo:$CI_COMMIT_SHORT_SHA
   - docker inspect devsecops-demo:$CI_COMMIT_SHORT_SHA > image-config.json
   artifacts:
     paths:
@@ -54,7 +53,7 @@ policy_gate3:
    name: python:3.11-slim
   script:
     - |
-      if [ ! -f /cache/opa ]; then
+     if [ ! -f /cache/opa ]; then
         python3 -c "import urllib.request; urllib.request.urlretrieve('https://github.com/open-policy-agent/opa/releases/download/v1.21.3/opa_linux_amd64_static', '/cache/opa')"
         chmod +x /cache/opa
       fi
