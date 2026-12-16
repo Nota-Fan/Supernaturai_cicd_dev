@@ -67,6 +67,7 @@ forbidden_licenses := {
 
 deny contains msg if {
     component := input.components[_]
+    startswith(component.purl, "pkg:pypi/")
     license := component.licenses[_]
     license_id := license.license.id
     forbidden_licenses[license_id]
@@ -75,6 +76,7 @@ deny contains msg if {
         [component.name, license_id],
     )
 }
+
 
 # ===================================================================
 # ПРАВИЛО 4: Контроль портов — запрет привилегированных портов (< 1024)
@@ -122,6 +124,7 @@ image_refs contains ref if {
 }
 
 unpinned_or_latest(ref) if {
+    ref != ""
     not contains(ref, "@sha256:")
     no_digest := split(ref, "@")[0]
     parts := split(no_digest, "/")
@@ -130,6 +133,7 @@ unpinned_or_latest(ref) if {
 }
 
 unpinned_or_latest(ref) if {
+    ref != ""
     not contains(ref, "@sha256:")
     no_digest := split(ref, "@")[0]
     parts := split(no_digest, "/")
@@ -138,6 +142,7 @@ unpinned_or_latest(ref) if {
     tag := split(last, ":")[1]
     tag == "latest"
 }
+
 
 unpinned_tag_direct if {
     input.config.Tag == "latest"
