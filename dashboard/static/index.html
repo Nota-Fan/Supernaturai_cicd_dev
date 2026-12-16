@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>DevSecOps Security Gate — Live Monitor</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #131a2a;
+      --border: #243049;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    body.pass {
+      --bg: #051b11;
+      --card: #0a2e1d;
+      --border: #10b981;
+      --accent: #34d399;
+    }
+    body.fail {
+      --bg: #23070b;
+      --card: #3b0d14;
+      --border: #ef4444;
+      --accent: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      transition: background 0.4s ease;
+    }
+    .container {
+      width: 100%;
+      max-width: 860px;
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+      transition: all 0.4s ease;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+    }
+    .title { font-size: 14px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); }
+    .badge {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      background: rgba(255,255,255,0.08);
+      color: var(--accent);
+    }
+    .status-box { text-align: center; padding: 28px 16px; }
+    .status-icon { font-size: 64px; margin-bottom: 12px; }
+    .status-text {
+      font-size: 42px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    .meta { font-size: 15px; color: var(--muted); }
+    .meta code {
+      background: rgba(0,0,0,0.35);
+      padding: 3px 8px;
+      border-radius: 6px;
+      color: #fff;
+    }
+    .details { margin-top: 24px; text-align: left; }
+    .details h3 {
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    ul { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    li {
+      background: rgba(0,0,0,0.3);
+      border-left: 4px solid var(--accent);
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 15px;
+    }
+    .controls {
+      margin-top: 28px;
+      padding-top: 20px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    button {
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.15);
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    button:hover { background: rgba(255,255,255,0.16); }
+    button.btn-pass:hover { border-color: #10b981; color: #34d399; }
+    button.btn-fail:hover { border-color: #ef4444; color: #f87171; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="title">MIREA DevSecOps Pipeline // Policy Gate Monitor</div>
+      <div class="badge" id="timeBadge">IDLE</div>
+    </div>
+
+    <div class="status-box">
+      <div class="status-icon" id="statusIcon">🛡️</div>
+      <div class="status-text" id="statusText">WAITING FOR PIPELINE</div>
+      <div class="meta">
+        Ветка: <code id="branchVal">—</code> &nbsp;|&nbsp;
+        Коммит: <code id="commitVal">—</code> &nbsp;|&nbsp;
+        Время: <code id="timeVal">—</code>
+      </div>
+    </div>
+
+    <div class="details" id="reasonsBlock" style="display:none;">
+      <h3>Вердикт OPA Policy Gate:</h3>
+      <ul id="reasonsList"></ul>
+    </div>
+
+    <div class="controls">
+      <button class="btn-pass" onclick="simulateEvent('PASS')">🎸 Тест PASS (Релиз разрешён)</button>
+      <button class="btn-fail" onclick="simulateEvent('FAIL')">🔥 Тест FAIL (Блокировка CI)</button>
+      <button onclick="unlockAudio()" id="audioBtn">🔊 Включить звук</button>
+    </div>
+  </div>
+
+  <!-- Сюда позже закинешь pass.mp3 и fail.mp3 в папку dashboard/static/ -->
+  <audio id="audioPass" src="/pass.mp3" preload="auto"></audio>
+  <audio id="audioFail" src="/fail.mp3" preload="auto"></audio>
+
+  <script>
+    let lastEventId = 0;
+    let audioUnlocked = false;
+
+    function unlockAudio() {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === 'suspended') ctx.resume();
+      audioUnlocked = true;
+      document.getElementById('audioBtn').textContent = '🔊 Звук активен';
+    }
+
+    // Заглушка-синтезатор (играет, если pass.mp3 / fail.mp3 ещё не записаны)
+    function playSynthFallback(type) {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const now = ctx.currentTime;
+      const freqs = type === 'PASS' ? [261.63, 329.63, 392.00, 523.25] : [110.00, 116.54, 82.41];
+      freqs.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type === 'PASS' ? 'triangle' : 'sawtooth';
+        osc.frequency.setValueAtTime(f, now + idx * 0.08);
+        gain.gain.setValueAtTime(0.18, now + idx * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.7);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.08);
+        osc.stop(now + idx * 0.08 + 0.75);
+      });
+    }
+
+    function playVerdictSound(status) {
+      const el = document.getElementById(status === 'PASS' ? 'audioPass' : 'audioFail');
+      el.currentTime = 0;
+      el.play().catch(() => {
+        // Если файла ещё нет или браузер блокирует mp3 — играем встроенный синтезатор
+        playSynthFallback(status);
+      });
+    }
+
+    function renderEvent(ev) {
+      document.body.className = ev.status === 'PASS' ? 'pass' : (ev.status === 'FAIL' ? 'fail' : '');
+      document.getElementById('timeBadge').textContent = ev.status;
+      document.getElementById('branchVal').textContent = ev.branch;
+      document.getElementById('commitVal').textContent = ev.commit;
+      document.getElementById('timeVal').textContent = ev.timestamp;
+
+      const icon = document.getElementById('statusIcon');
+      const text = document.getElementById('statusText');
+      if (ev.status === 'PASS') {
+        icon.textContent = '✅';
+        text.textContent = 'POLICY GATE: PASS — DEPLOYED';
+      } else if (ev.status === 'FAIL') {
+        icon.textContent = '🚨';
+        text.textContent = 'POLICY GATE: BLOCKED (FAIL)';
+      } else {
+        icon.textContent = '🛡️';
+        text.textContent = 'WAITING FOR PIPELINE';
+      }
+
+      const block = document.getElementById('reasonsBlock');
+      const list = document.getElementById('reasonsList');
+      list.innerHTML = '';
+
+      const items = [...(ev.reasons || []), ...(ev.warnings || []).map(w => '⚠️ WARN: ' + w)];
+      if (items.length > 0) {
+        block.style.display = 'block';
+        items.forEach(msg => {
+          const li = document.createElement('li');
+          li.textContent = msg;
+          list.appendChild(li);
+        });
+      } else if (ev.status === 'PASS') {
+        block.style.display = 'block';
+        const li = document.createElement('li');
+        li.textContent = 'Все проверки OPA, Trivy и SBOM успешно пройдены. Релиз допущен на стенд.';
+        list.appendChild(li);
+      } else {
+        block.style.display = 'none';
+      }
+    }
+
+    async function pollStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const ev = await res.json();
+        if (ev.id !== lastEventId) {
+          const isInitial = lastEventId === 0;
+          lastEventId = ev.id;
+          renderEvent(ev);
+          if (!isInitial && (ev.status === 'PASS' || ev.status === 'FAIL')) {
+            playVerdictSound(ev.status);
+          }
+        }
+      } catch (e) {}
+    }
+
+    async function simulateEvent(status) {
+      unlockAudio();
+      const payload = status === 'PASS'
+        ? { status: 'PASS', branch: 'main', commit: 'a1b2c3d', reasons: [] }
+        : { status: 'FAIL', branch: 'feat/demo-vuln', commit: 'bad999f', reasons: ['CRITICAL CVE-2024-XXXX detected', 'Container runs as root user'] };
+      await fetch('/api/event', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      pollStatus();
+    }
+
+    setInterval(pollStatus, 1500);
+    pollStatus();
+  </script>
+</body>
+</html>
