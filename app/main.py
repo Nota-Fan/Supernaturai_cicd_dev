@@ -1,6 +1,7 @@
 """ПРИЛОЖУХА"""
 
 import getpass
+import os
 import platform
 import sys
 from fastapi import FastAPI
@@ -17,6 +18,26 @@ class Item(BaseModel):
     price: float = Field(..., gt=0)
 
 
+def get_security_passport() -> dict:
+    """Возвращает информацию о безопасности контейнера."""
+
+    is_non_root = (
+        os.geteuid() != 0 if hasattr(os, "geteuid")
+        else getpass.getuser() != "root"
+    )
+
+    return {
+        "build_sha": os.getenv("BUILD_SHA", "unknown"),
+        "user": getpass.getuser(),
+        "non_root": is_non_root,
+        "protections": [
+            "non-root execution",
+            "Pydantic input validation",
+            "Docker container isolation",
+        ],
+    }
+
+
 @app.get("/health")
 def health_check() -> dict[str, str]:
     """ПРоверка работоспособности"""
@@ -26,20 +47,37 @@ def health_check() -> dict[str, str]:
 @app.post("/CREATE_items", status_code=201)
 def create_item(item: Item) -> dict[str, str | float]:
     """Создание нового элемента"""
-    new_item: dict[str, str | float] = {"name": item.name, "price": item.price}
+    new_item: dict[str, str | float] = {
+        "name": item.name,
+        "price": item.price
+    }
     ITEMS_DB.append(new_item)
     return new_item
 
 @app.get("/info")
-def get_info() -> dict[str, str]:
+def get_info() -> dict:
     """Информация о среде выполнения и пользователе"""
-    return {
+    info = {
         "user": getpass.getuser(),
         "os": platform.platform(),
         "python_version": sys.version.split()[0],
     }
 
+    info.update(get_security_passport())
+    return info
+
 @app.get("/GET_items")
 def get_items() -> list[dict[str, str | float]]:
     """Список элементов"""
     return ITEMS_DB
+
+
+@app.get("/security-status")
+def security_status() -> dict:
+    """Паспорт запущенного контейнера."""
+
+    passport = get_security_passport()
+    return {
+        "status": "ok",
+        **passport,
+    }
