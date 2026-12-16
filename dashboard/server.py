@@ -82,7 +82,7 @@ class DashboardHandler(SimpleHTTPRequestHandler):
 
             if stage_id:
                 stage_id = int(stage_id)
-                if stage_id == 1 or LATEST_EVENT["pipeline_start_ts"] is None or LATEST_EVENT["status"] in ("PASS", "FAIL", "IDLE"):
+                if stage_id == 1 or LATEST_EVENT["pipeline_start_ts"] is None:
                     reset_pipeline(branch, commit, now_ts)
                 finish_previous_stages(stage_id, now_ts, "passed")
                 for st in LATEST_EVENT["stages"]:
