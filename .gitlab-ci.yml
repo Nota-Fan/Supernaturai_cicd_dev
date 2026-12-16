@@ -49,6 +49,8 @@ vulnar_scan:
 
 policy_gate3:
   stage: policy_gate
+  variables:
+    GIT_CLEAN_FLAGS: none
   image:
    name: python:3.11-slim
   script:

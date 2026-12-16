@@ -23,7 +23,7 @@ payload = {
 }
 
 body = json.dumps(payload).encode("utf-8")
-url = "http://docker.internal"
+url = "http://" + "host.docker.internal" + ":8090/api/event" 
 req = urllib.request.Request(
     url,
     data=body,
