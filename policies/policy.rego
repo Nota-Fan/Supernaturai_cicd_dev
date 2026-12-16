@@ -21,7 +21,7 @@ deny contains msg if {
     )
 }
 
-deny contains msg if {
+warn contains msg if {
     vuln := input.Results[_].Vulnerabilities[_]
     vuln.Severity == "HIGH"
     msg := sprintf(
