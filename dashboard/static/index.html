@@ -310,22 +310,20 @@
     function triggerSound(trigger) {
       if (!trigger) return;
       if (trigger.startsWith('STAGE_') && !stageSoundsEnabled) return;
-
       let el = null;
       if (trigger === 'PASS') el = document.getElementById('audioPass');
       else if (trigger === 'FAIL') el = document.getElementById('audioFail');
       else if (trigger.startsWith('STAGE_')) {
         el = document.getElementById('audioStage' + trigger.split('_')[1]);
-      } else if (trigger === 'DEPLOYED') {
-el = document.getElementById('audioStage5');
-}
-if (el) {
-el.currentTime = 0;
-el.play().catch(() => playSynth(trigger));
-} else {
-playSynth(trigger);
-}
-}
+      }
+
+      if (el) {
+        el.currentTime = 0;
+        el.play().catch(() => playSynth(trigger));
+      } else if (trigger !== 'DEPLOYED') {
+        playSynth(trigger);
+      }
+    }
 function renderEvent(ev) {
 currentState = ev;
 applyBodyClasses();
@@ -370,101 +368,118 @@ list.appendChild(li);
 block.style.display = 'none';
 }
 }
-function updateTimers() {
-if (!currentState) return;
-const nowSec = Date.now() / 1000;
-if (currentState.pipeline_start_ts) {
-const endSec = currentState.pipeline_end_ts || nowSec;
-const total = Math.max(0, endSec - currentState.pipeline_start_ts).toFixed(1);
-document.getElementById('totalTimer').textContent = 'TOTAL: ' + total + 's';
-}
-const grid = document.getElementById('stagesGrid');
-grid.innerHTML = '';
-const stages = currentState.stages || [];
-stages.forEach(st => {
-let sec = '—';
-if (st.duration !== null) {
-sec = st.duration.toFixed(1) + 's';
-} else if (st.status === 'running' && st.start_ts) {
-sec = Math.max(0, nowSec - st.start_ts).toFixed(1) + 's';
-}
- const div = document.createElement('div');
- const visualStatus = (st.id === 5 && st.status === 'passed') ? 'deployed' : st.status;
- div.className = 'stage-card ' + visualStatus + (st.id === 5 ? ' deploy-card' : '');
-const nameEl = document.createElement('div');
-nameEl.className = 'stage-name';
-nameEl.textContent = st.name;
-const stateEl = document.createElement('div');
-stateEl.className = 'stage-state';
-stateEl.textContent = st.status;
-const timeEl = document.createElement('div');
-timeEl.className = 'stage-time';
-timeEl.textContent = sec;
-div.appendChild(nameEl);
-div.appendChild(stateEl);
-div.appendChild(timeEl);
-grid.appendChild(div);
-});
-}
-async function pollStatus() {
-try {
-const res = await fetch('/api/status');
-const ev = await res.json();
-if (ev.event_seq !== lastEventSeq) {
-const isInitial = lastEventSeq === 0;
-lastEventSeq = ev.event_seq;
-renderEvent(ev);
-if (!isInitial && ev.sound_trigger) {
-triggerSound(ev.sound_trigger);
-}
-}
-} catch (e) {}
-}
-async function postEvent(payload) {
-await fetch('/api/event', {
-method: 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify(payload)
-});
-await pollStatus();
-}
-async function simulateFullRun(finalResult) {
-unlockAudio();
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-await postEvent({ stage: 1, branch: 'main', commit: 'demo2077' });
-await sleep(900);
-await postEvent({ stage: 2, branch: 'main', commit: 'demo2077' });
-await sleep(900);
-await postEvent({ stage: 3, branch: 'main', commit: 'demo2077' });
-await sleep(900);
-await postEvent({ stage: 4, branch: 'main', commit: 'demo2077' });
-await sleep(900);
-if (finalResult === 'FAIL') {
-await postEvent({
-status: 'FAIL',
-branch: 'feat/bad',
-commit: 'bad999',
-reasons: ['CRITICAL CVE-2024-XXXX detected', 'Container runs as root']
-});}
-else if (finalResult == 'GATE_ONLY'){
-await postEvent({
-    status:'Pass',
-    branch:'mr/ms/check',
-    commit:'baldurs gate 404',
-    reasons: []
-});
-}
-else {
-await postEvent({ status: 'PASS', branch: 'main', commit: 'demo2077', reasons: [] });
-await sleep(800);
-await postEvent({ stage: 5, branch: 'main', commit: 'demo777' });
-await sleep(900);
-await postEvent({ status: 'DEPLOYED', branch: 'main', commit: 'demo777' });
-}
-}
-setInterval(pollStatus, 800);
-setInterval(updateTimers, 100);
-pollStatus();
+    function updateTimers() {
+      if (!currentState) return;
+      const nowSec = Date.now() / 1000;
+
+      if (currentState.pipeline_start_ts) {
+        const endSec = currentState.pipeline_end_ts || nowSec;
+        const total = Math.max(0, endSec - currentState.pipeline_start_ts).toFixed(1);
+        document.getElementById('totalTimer').textContent = 'TOTAL: ' + total + 's';
+      }
+
+      const grid = document.getElementById('stagesGrid');
+      grid.innerHTML = '';
+      const stages = currentState.stages || [];
+      stages.forEach(st => {
+        let sec = '—';
+        if (st.duration !== null) {
+          sec = st.duration.toFixed(1) + 's';
+        } else if (st.status === 'running' && st.start_ts) {
+          sec = Math.max(0, nowSec - st.start_ts).toFixed(1) + 's';
+        }
+
+        const div = document.createElement('div');
+        div.className = 'stage-card ' + st.status + (st.id === 5 ? ' deploy-card' : '');
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'stage-name';
+        nameEl.textContent = st.name;
+
+        const stateEl = document.createElement('div');
+        stateEl.className = 'stage-state';
+        stateEl.textContent = st.status;
+
+        const timeEl = document.createElement('div');
+        timeEl.className = 'stage-time';
+        timeEl.textContent = sec;
+
+        div.appendChild(nameEl);
+        div.appendChild(stateEl);
+        div.appendChild(timeEl);
+        grid.appendChild(div);
+      });
+    }
+
+    let isPolling = false;
+
+    async function pollStatus() {
+      if (isPolling) return;
+      isPolling = true;
+      try {
+        const res = await fetch('/api/status');
+        const ev = await res.json();
+        if (ev.event_seq !== lastEventSeq) {
+          const isInitial = lastEventSeq === -1;
+          lastEventSeq = ev.event_seq;
+          renderEvent(ev);
+          if (!isInitial && ev.sound_trigger) {
+            triggerSound(ev.sound_trigger);
+          }
+        }
+      } catch (e) {
+      } finally {
+        isPolling = false;
+      }
+    }
+
+    async function postEvent(payload) {
+      await fetch('/api/event', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      await pollStatus();
+    }
+
+    async function simulateFullRun(finalResult) {
+      unlockAudio();
+      const sleep = ms => new Promise(r => setTimeout(r, ms));
+      await postEvent({ stage: 1, branch: 'main', commit: 'demo2077' });
+      await sleep(900);
+      await postEvent({ stage: 2, branch: 'main', commit: 'demo2077' });
+      await sleep(900);
+      await postEvent({ stage: 3, branch: 'main', commit: 'demo2077' });
+      await sleep(900);
+      await postEvent({ stage: 4, branch: 'main', commit: 'demo2077' });
+      await sleep(900);
+
+      if (finalResult === 'FAIL') {
+        await postEvent({
+          status: 'FAIL',
+          branch: 'feat/bad',
+          commit: 'bad999',
+          reasons: ['CRITICAL CVE-2024-XXXX detected', 'Container runs as root']
+        });
+      } else if (finalResult === 'GATE_ONLY') {
+        await postEvent({
+          status: 'PASS',
+          branch: 'mr/ms/check',
+          commit: 'baldurs gate 404',
+          reasons: []
+        });
+      } else {
+        await postEvent({ status: 'PASS', branch: 'main', commit: 'demo2077', reasons: [] });
+        await sleep(500);
+        await postEvent({ stage: 5, branch: 'main', commit: 'demo2077' });
+        await sleep(900);
+        await postEvent({ status: 'DEPLOYED', branch: 'main', commit: 'demo2077' });
+      }
+    }
+
+    setInterval(pollStatus, 800);
+    setInterval(updateTimers, 100);
+    pollStatus();
   </script>
-</body>
+</body> 
 </html>
