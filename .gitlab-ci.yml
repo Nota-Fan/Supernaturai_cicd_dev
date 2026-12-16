@@ -13,6 +13,7 @@ linit_and_test:
   stage: test_and_lint
   image: python:3.11-slim
   script:
+  - python3 dashboard/notify.py --stage 1
   - pip install pylint pytest
   - if [ -f app/requirements.txt ]; then pip install -r app/requirements.txt; fi
   - PYTHONPATH=app pylint app/*.py
@@ -25,6 +26,7 @@ generate_sbom:
   image:
     name: docker:24-cli
   script: 
+    - wget -qO- --post-data='{"stage":2}' --header='Content-Type:application/json' http://host.docker.internal:8090/api/event || true
     - docker build -t devsecops-demo:$CI_COMMIT_SHORT_SHA -f app/Dockerfile app/
     - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/ aquasec/trivy:latest image -q --format cyclonedx devsecops-demo:$CI_COMMIT_SHORT_SHA > sbom.cdx.json
   artifacts:
@@ -38,6 +40,7 @@ vulnar_scan:
   image:
    name: docker:24-cli
   script:
+  - wget -qO- --post-data='{"stage":3}' --header='Content-Type:application/json' http://host.docker.internal:8090/api/event || true
   - docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/ aquasec/trivy:latest image -q --ignore-unfixed --format json devsecops-demo:$CI_COMMIT_SHORT_SHA > trivy-report.json
   - docker inspect devsecops-demo:$CI_COMMIT_SHORT_SHA > image-config.json
   artifacts:
@@ -54,6 +57,7 @@ policy_gate3:
   image:
    name: python:3.11-slim
   script:
+    - python3 dashboard/notify.py --stage 4
     - |
      if [ ! -f /cache/opa ]; then
         python3 -c "import urllib.request; urllib.request.urlretrieve('https://github.com/open-policy-agent/opa/releases/download/v1.21.3/opa_linux_amd64_static', '/cache/opa')"
@@ -84,10 +88,12 @@ deploy_to_stand:
   stage: deploy_stand
   image: docker:24-cli
   script:
+    - wget -qO- --post-data='{"stage":5}' --header='Content-Type:application/json' http://host.docker.internal:8090/api/event || true
     - docker rm -f app-prod || true
     - docker run -d --name app-prod --network devsecops-net -p 8000:8000 -e BUILD_SHA=$CI_COMMIT_SHORT_SHA devsecops-demo:$CI_COMMIT_SHORT_SHA
     - sleep 3
     - wget -qO- http://app-prod:8000/info
+    - wget -qO- --post-data='{"status":"DEPLOYED"}' --header='Content-Type:application/json' http://host.docker.internal:8090/api/event || true
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
  
