@@ -121,6 +121,17 @@
       background: rgba(56, 189, 248, 0.12);
       box-shadow: 0 0 15px rgba(56, 189, 248, 0.2);
     }
+        .stage-card.deploy-card {
+      border-left: 3px dashed rgba(255, 255, 255, 0.25);
+    }
+    .stage-card.deployed {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.16);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.22);
+    }
+    .stage-card.deployed .stage-time {
+      color: #7dd3fc;
+    }
     .stage-card.passed {
       border-color: #10b981;
       background: rgba(16, 185, 129, 0.12);
@@ -208,14 +219,15 @@
       <h3>Вердикт OPA Policy Gate:</h3>
       <ul id="reasonsList"></ul>
     </div>
-
     <div class="controls">
-      <button onclick="simulateFullRun('PASS')">🎬 Тест 5 этапов (PASS)</button>
-      <button onclick="simulateFullRun('FAIL')">🔥 Тест 5 этапов (FAIL)</button>
+      <button onclick="simulateFullRun('GATE_ONLY')">🛡️ Тест Gate (4 этапа)</button>
+      <button onclick="simulateFullRun('PASS')">🚀 Полный цикл + Deploy</button>
+      <button onclick="simulateFullRun('FAIL')">🔥 Тест FAIL</button>
       <button onclick="toggleStageSounds()" id="stageSoundBtn">🎵 Звуки этапов: ВКЛ</button>
       <button onclick="cycleTheme()" id="themeBtn">🎨 Тема: Cyber SOC</button>
       <button onclick="unlockAudio()" id="audioBtn">🔊 Включить звук</button>
     </div>
+
   </div>
 
   <audio id="audioPass" src="/pass.mp3" preload="auto"></audio>
@@ -376,8 +388,9 @@ sec = st.duration.toFixed(1) + 's';
 } else if (st.status === 'running' && st.start_ts) {
 sec = Math.max(0, nowSec - st.start_ts).toFixed(1) + 's';
 }
-const div = document.createElement('div');
-div.className = 'stage-card ' + st.status;
+ const div = document.createElement('div');
+ const visualStatus = (st.id === 5 && st.status === 'passed') ? 'deployed' : st.status;
+ div.className = 'stage-card ' + visualStatus + (st.id === 5 ? ' deploy-card' : '');
 const nameEl = document.createElement('div');
 nameEl.className = 'stage-name';
 nameEl.textContent = st.name;
@@ -418,13 +431,13 @@ await pollStatus();
 async function simulateFullRun(finalResult) {
 unlockAudio();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-await postEvent({ stage: 1, branch: 'main', commit: 'demo777' });
+await postEvent({ stage: 1, branch: 'main', commit: 'demo2077' });
 await sleep(900);
-await postEvent({ stage: 2, branch: 'main', commit: 'demo777' });
+await postEvent({ stage: 2, branch: 'main', commit: 'demo2077' });
 await sleep(900);
-await postEvent({ stage: 3, branch: 'main', commit: 'demo777' });
+await postEvent({ stage: 3, branch: 'main', commit: 'demo2077' });
 await sleep(900);
-await postEvent({ stage: 4, branch: 'main', commit: 'demo777' });
+await postEvent({ stage: 4, branch: 'main', commit: 'demo2077' });
 await sleep(900);
 if (finalResult === 'FAIL') {
 await postEvent({
@@ -432,10 +445,20 @@ status: 'FAIL',
 branch: 'feat/bad',
 commit: 'bad999',
 reasons: ['CRITICAL CVE-2024-XXXX detected', 'Container runs as root']
+});}
+else if (finalResult == 'GATE_ONLY'){
+await postEvent({
+    status:'Pass',
+    branch:'mr/ms/check',
+    commit:'baldurs gate 404',
+    reasons: []
 });
-} else {
-await postEvent({ status: 'PASS', branch: 'main', commit: 'demo777', reasons: [] });
+}
+else {
+await postEvent({ status: 'PASS', branch: 'main', commit: 'demo2077', reasons: [] });
 await sleep(800);
+await postEvent({ stage: 5, branch: 'main', commit: 'demo777' });
+await sleep(900);
 await postEvent({ status: 'DEPLOYED', branch: 'main', commit: 'demo777' });
 }
 }

@@ -109,12 +109,11 @@ class DashboardHandler(SimpleHTTPRequestHandler):
                 LATEST_EVENT["reasons"] = data.get("reasons", [])
                 LATEST_EVENT["warnings"] = data.get("warnings", [])
                 LATEST_EVENT["sound_trigger"] = status
-                if status == "FAIL":
-                    LATEST_EVENT["pipeline_end_ts"] = now_ts
+                LATEST_EVENT["pipeline_end_ts"] = now_ts
                 print(f"[{LATEST_EVENT['timestamp']}] OPA Policy Gate: {status} ({commit})")
 
             elif status == "DEPLOYED":
-                finish_previous_stages(6, now_ts, "passed")
+                finish_previous_stages(6, now_ts, "DEPLOYED")
                 LATEST_EVENT["status"] = "PASS"
                 LATEST_EVENT["pipeline_end_ts"] = now_ts
                 LATEST_EVENT["sound_trigger"] = "DEPLOYED"
