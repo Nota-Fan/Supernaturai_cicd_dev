@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <title>DevSecOps Security Gate — Live Monitor</title>
+  <title>DevSecOps Mission Control — Policy Gate</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -11,6 +11,23 @@
       --text: #e2e8f0;
       --muted: #94a3b8;
       --accent: #38bdf8;
+      --stage-bg: rgba(255, 255, 255, 0.04);
+    }
+    body.theme-matrix {
+      --bg: #030d06;
+      --card: #081c0e;
+      --border: #14532d;
+      --text: #dcfce7;
+      --muted: #4ade80;
+      --accent: #22c55e;
+    }
+    body.theme-obsidian {
+      --bg: #121214;
+      --card: #1c1c21;
+      --border: #32323a;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --accent: #a78bfa;
     }
     body.pass {
       --bg: #051b11;
@@ -31,102 +48,151 @@
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       min-height: 100vh;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 24px;
-      transition: background 0.4s ease;
+      padding: 20px;
+      transition: background 0.35s ease;
     }
     .container {
       width: 100%;
-      max-width: 860px;
+      max-width: 980px;
       background: var(--card);
       border: 2px solid var(--border);
       border-radius: 16px;
-      padding: 32px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
-      transition: all 0.4s ease;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      transition: all 0.35s ease;
     }
     .header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      border-bottom: 1px solid rgba(255,255,255,0.1);
+      flex-wrap: wrap;
+      gap: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
       padding-bottom: 16px;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
     }
-    .title { font-size: 14px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); }
+    .title {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .header-right { display: flex; align-items: center; gap: 10px; }
+    .total-timer {
+      font-family: monospace;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--accent);
+    }
     .badge {
       padding: 6px 14px;
       border-radius: 999px;
       font-size: 13px;
-      font-weight: 700;
-      background: rgba(255,255,255,0.08);
-      color: var(--accent);
-    }
-    .status-box { text-align: center; padding: 28px 16px; }
-    .status-icon { font-size: 64px; margin-bottom: 12px; }
-    .status-text {
-      font-size: 42px;
       font-weight: 800;
-      letter-spacing: 1px;
+      background: rgba(255, 255, 255, 0.08);
       color: var(--accent);
-      margin-bottom: 8px;
     }
-    .meta { font-size: 15px; color: var(--muted); }
+    .stages-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 760px) {
+      .stages-grid { grid-template-columns: 1fr; }
+    }
+    .stage-card {
+      background: var(--stage-bg);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+      transition: 0.25s;
+    }
+    .stage-card.running {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+      box-shadow: 0 0 15px rgba(56, 189, 248, 0.2);
+    }
+    .stage-card.passed {
+      border-color: #10b981;
+      background: rgba(16, 185, 129, 0.12);
+    }
+    .stage-card.failed {
+      border-color: #ef4444;
+      background: rgba(239, 68, 68, 0.18);
+    }
+    .stage-card.skipped { opacity: 0.45; }
+    .stage-name { font-size: 12px; font-weight: 700; margin-bottom: 6px; color: var(--text); }
+    .stage-state { font-size: 11px; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+    .stage-time { font-family: monospace; font-size: 14px; font-weight: 700; color: var(--accent); }
+    .status-box { text-align: center; padding: 18px 12px; }
+    .status-icon { font-size: 54px; margin-bottom: 8px; }
+    .status-text { font-size: 36px; font-weight: 800; color: var(--accent); margin-bottom: 8px; }
+    .meta { font-size: 14px; color: var(--muted); }
     .meta code {
-      background: rgba(0,0,0,0.35);
+      background: rgba(0, 0, 0, 0.35);
       padding: 3px 8px;
       border-radius: 6px;
       color: #fff;
     }
-    .details { margin-top: 24px; text-align: left; }
+    .details { margin-top: 20px; text-align: left; }
     .details h3 {
-      font-size: 14px;
+      font-size: 13px;
       text-transform: uppercase;
       letter-spacing: 1px;
       color: var(--muted);
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
-    ul { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    ul { list-style: none; display: flex; flex-direction: column; gap: 6px; }
     li {
-      background: rgba(0,0,0,0.3);
+      background: rgba(0, 0, 0, 0.3);
       border-left: 4px solid var(--accent);
-      padding: 12px 16px;
+      padding: 10px 14px;
       border-radius: 8px;
-      font-size: 15px;
+      font-size: 14px;
     }
     .controls {
-      margin-top: 28px;
-      padding-top: 20px;
-      border-top: 1px solid rgba(255,255,255,0.1);
+      margin-top: 24px;
+      padding-top: 18px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
       display: flex;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
       justify-content: center;
     }
     button {
-      background: rgba(255,255,255,0.08);
+      background: rgba(255, 255, 255, 0.08);
       color: var(--text);
-      border: 1px solid rgba(255,255,255,0.15);
-      padding: 10px 18px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      padding: 9px 14px;
       border-radius: 8px;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 600;
       cursor: pointer;
       transition: 0.2s;
     }
-    button:hover { background: rgba(255,255,255,0.16); }
-    button.btn-pass:hover { border-color: #10b981; color: #34d399; }
-    button.btn-fail:hover { border-color: #ef4444; color: #f87171; }
+    button:hover { background: rgba(255, 255, 255, 0.16); }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="header">
-      <div class="title">MIREA DevSecOps Pipeline // Policy Gate Monitor</div>
-      <div class="badge" id="timeBadge">IDLE</div>
+      <div class="title">MIREA DevSecOps Mission Control</div>
+      <div class="header-right">
+        <div class="total-timer" id="totalTimer">TOTAL: 0.0s</div>
+        <div class="badge" id="timeBadge">IDLE</div>
+      </div>
     </div>
+
+    <div class="stages-grid" id="stagesGrid"></div>
 
     <div class="status-box">
       <div class="status-icon" id="statusIcon">🛡️</div>
@@ -144,36 +210,81 @@
     </div>
 
     <div class="controls">
-      <button class="btn-pass" onclick="simulateEvent('PASS')">🎸 Тест PASS (Релиз разрешён)</button>
-      <button class="btn-fail" onclick="simulateEvent('FAIL')">🔥 Тест FAIL (Блокировка CI)</button>
+      <button onclick="simulateFullRun('PASS')">🎬 Тест 5 этапов (PASS)</button>
+      <button onclick="simulateFullRun('FAIL')">🔥 Тест 5 этапов (FAIL)</button>
+      <button onclick="toggleStageSounds()" id="stageSoundBtn">🎵 Звуки этапов: ВКЛ</button>
+      <button onclick="cycleTheme()" id="themeBtn">🎨 Тема: Cyber SOC</button>
       <button onclick="unlockAudio()" id="audioBtn">🔊 Включить звук</button>
     </div>
   </div>
 
-  <!-- Сюда позже закинешь pass.mp3 и fail.mp3 в папку dashboard/static/ -->
   <audio id="audioPass" src="/pass.mp3" preload="auto"></audio>
   <audio id="audioFail" src="/fail.mp3" preload="auto"></audio>
+  <audio id="audioStage1" src="/stage1.mp3" preload="auto"></audio>
+  <audio id="audioStage2" src="/stage2.mp3" preload="auto"></audio>
+  <audio id="audioStage3" src="/stage3.mp3" preload="auto"></audio>
+  <audio id="audioStage4" src="/stage4.mp3" preload="auto"></audio>
+  <audio id="audioStage5" src="/stage5.mp3" preload="auto"></audio>
 
   <script>
-    let lastEventId = 0;
-    let audioUnlocked = false;
+    let lastEventSeq = -1;
+    let stageSoundsEnabled = true;
+    let currentState = null;
+
+    const themes = [
+      { id: '', label: 'Cyber SOC' },
+      { id: 'theme-matrix', label: 'Matrix' },
+      { id: 'theme-obsidian', label: 'Obsidian' }
+    ];
+    let themeIdx = 0;
+
+    function cycleTheme() {
+      themeIdx = (themeIdx + 1) % themes.length;
+      document.getElementById('themeBtn').textContent = '🎨 Тема: ' + themes[themeIdx].label;
+      applyBodyClasses();
+    }
+
+    function applyBodyClasses() {
+      const st = currentState ? currentState.status : '';
+      const statusClass = st === 'PASS' ? 'pass' : (st === 'FAIL' ? 'fail' : '');
+      document.body.className = [themes[themeIdx].id, statusClass].filter(Boolean).join(' ');
+    }
+
+    function toggleStageSounds() {
+      stageSoundsEnabled = !stageSoundsEnabled;
+      document.getElementById('stageSoundBtn').textContent =
+        stageSoundsEnabled ? '🎵 Звуки этапов: ВКЛ' : '🔇 Звуки этапов: ВЫКЛ';
+    }
 
     function unlockAudio() {
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
       if (ctx.state === 'suspended') ctx.resume();
-      audioUnlocked = true;
       document.getElementById('audioBtn').textContent = '🔊 Звук активен';
     }
 
-    // Заглушка-синтезатор (играет, если pass.mp3 / fail.mp3 ещё не записаны)
-    function playSynthFallback(type) {
+    function playSynth(trigger) {
       const ctx = new (window.AudioContext || window.webkitAudioContext)();
       const now = ctx.currentTime;
-      const freqs = type === 'PASS' ? [261.63, 329.63, 392.00, 523.25] : [110.00, 116.54, 82.41];
+      if (trigger.startsWith('STAGE_')) {
+        const num = parseInt(trigger.split('_')[1], 10) || 1;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(220 + num * 55, now);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.28);
+        return;
+      }
+      const isOk = (trigger === 'PASS' || trigger === 'DEPLOYED');
+      const freqs = isOk ? [261.63, 329.63, 392.00, 523.25] : [110.00, 116.54, 82.41];
       freqs.forEach((f, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = type === 'PASS' ? 'triangle' : 'sawtooth';
+        osc.type = isOk ? 'triangle' : 'sawtooth';
         osc.frequency.setValueAtTime(f, now + idx * 0.08);
         gain.gain.setValueAtTime(0.18, now + idx * 0.08);
         gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.7);
@@ -184,87 +295,153 @@
       });
     }
 
-    function playVerdictSound(status) {
-      const el = document.getElementById(status === 'PASS' ? 'audioPass' : 'audioFail');
-      el.currentTime = 0;
-      el.play().catch(() => {
-        // Если файла ещё нет или браузер блокирует mp3 — играем встроенный синтезатор
-        playSynthFallback(status);
-      });
-    }
+    function triggerSound(trigger) {
+      if (!trigger) return;
+      if (trigger.startsWith('STAGE_') && !stageSoundsEnabled) return;
 
-    function renderEvent(ev) {
-      document.body.className = ev.status === 'PASS' ? 'pass' : (ev.status === 'FAIL' ? 'fail' : '');
-      document.getElementById('timeBadge').textContent = ev.status;
-      document.getElementById('branchVal').textContent = ev.branch;
-      document.getElementById('commitVal').textContent = ev.commit;
-      document.getElementById('timeVal').textContent = ev.timestamp;
-
-      const icon = document.getElementById('statusIcon');
-      const text = document.getElementById('statusText');
-      if (ev.status === 'PASS') {
-        icon.textContent = '✅';
-        text.textContent = 'POLICY GATE: PASS — DEPLOYED';
-      } else if (ev.status === 'FAIL') {
-        icon.textContent = '🚨';
-        text.textContent = 'POLICY GATE: BLOCKED (FAIL)';
-      } else {
-        icon.textContent = '🛡️';
-        text.textContent = 'WAITING FOR PIPELINE';
-      }
-
-      const block = document.getElementById('reasonsBlock');
-      const list = document.getElementById('reasonsList');
-      list.innerHTML = '';
-
-      const items = [...(ev.reasons || []), ...(ev.warnings || []).map(w => '⚠️ WARN: ' + w)];
-      if (items.length > 0) {
-        block.style.display = 'block';
-        items.forEach(msg => {
-          const li = document.createElement('li');
-          li.textContent = msg;
-          list.appendChild(li);
-        });
-      } else if (ev.status === 'PASS') {
-        block.style.display = 'block';
-        const li = document.createElement('li');
-        li.textContent = 'Все проверки OPA, Trivy и SBOM успешно пройдены. Релиз допущен на стенд.';
-        list.appendChild(li);
-      } else {
-        block.style.display = 'none';
-      }
-    }
-
-    async function pollStatus() {
-      try {
-        const res = await fetch('/api/status');
-        const ev = await res.json();
-        if (ev.id !== lastEventId) {
-          const isInitial = lastEventId === 0;
-          lastEventId = ev.id;
-          renderEvent(ev);
-          if (!isInitial && (ev.status === 'PASS' || ev.status === 'FAIL')) {
-            playVerdictSound(ev.status);
-          }
-        }
-      } catch (e) {}
-    }
-
-    async function simulateEvent(status) {
-      unlockAudio();
-      const payload = status === 'PASS'
-        ? { status: 'PASS', branch: 'main', commit: 'a1b2c3d', reasons: [] }
-        : { status: 'FAIL', branch: 'feat/demo-vuln', commit: 'bad999f', reasons: ['CRITICAL CVE-2024-XXXX detected', 'Container runs as root user'] };
-      await fetch('/api/event', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      pollStatus();
-    }
-
-    setInterval(pollStatus, 1500);
-    pollStatus();
+      let el = null;
+      if (trigger === 'PASS') el = document.getElementById('audioPass');
+      else if (trigger === 'FAIL') el = document.getElementById('audioFail');
+      else if (trigger.startsWith('STAGE_')) {
+        el = document.getElementById('audioStage' + trigger.split('_')[1]);
+      } else if (trigger === 'DEPLOYED') {
+el = document.getElementById('audioStage5');
+}
+if (el) {
+el.currentTime = 0;
+el.play().catch(() => playSynth(trigger));
+} else {
+playSynth(trigger);
+}
+}
+function renderEvent(ev) {
+currentState = ev;
+applyBodyClasses();
+document.getElementById('timeBadge').textContent = ev.status;
+document.getElementById('branchVal').textContent = ev.branch;
+document.getElementById('commitVal').textContent = ev.commit;
+document.getElementById('timeVal').textContent = ev.timestamp;
+const icon = document.getElementById('statusIcon');
+const text = document.getElementById('statusText');
+if (ev.status === 'RUNNING') {
+icon.textContent = '⚙️';
+text.textContent = 'PIPELINE IN PROGRESS...';
+} else if (ev.status === 'PASS') {
+icon.textContent = '✅';
+text.textContent = 'POLICY GATE: PASS — DEPLOYED';
+} else if (ev.status === 'FAIL') {
+icon.textContent = '🚨';
+text.textContent = 'POLICY GATE: BLOCKED (FAIL)';
+} else {
+icon.textContent = '🛡️';
+text.textContent = 'WAITING FOR PIPELINE';
+}
+const block = document.getElementById('reasonsBlock');
+const list = document.getElementById('reasonsList');
+list.innerHTML = '';
+const reasons = ev.reasons || [];
+const warns = (ev.warnings || []).map(w => '⚠️ WARN: ' + w);
+const items = reasons.concat(warns);
+if (items.length > 0) {
+block.style.display = 'block';
+items.forEach(msg => {
+const li = document.createElement('li');
+li.textContent = msg;
+list.appendChild(li);
+});
+} else if (ev.status === 'PASS') {
+block.style.display = 'block';
+const li = document.createElement('li');
+li.textContent = 'Все 5 стадий конвейера успешно пройдены. Сервис развёрнут на стенде.';
+list.appendChild(li);
+} else {
+block.style.display = 'none';
+}
+}
+function updateTimers() {
+if (!currentState) return;
+const nowSec = Date.now() / 1000;
+if (currentState.pipeline_start_ts) {
+const endSec = currentState.pipeline_end_ts || nowSec;
+const total = Math.max(0, endSec - currentState.pipeline_start_ts).toFixed(1);
+document.getElementById('totalTimer').textContent = 'TOTAL: ' + total + 's';
+}
+const grid = document.getElementById('stagesGrid');
+grid.innerHTML = '';
+const stages = currentState.stages || [];
+stages.forEach(st => {
+let sec = '—';
+if (st.duration !== null) {
+sec = st.duration.toFixed(1) + 's';
+} else if (st.status === 'running' && st.start_ts) {
+sec = Math.max(0, nowSec - st.start_ts).toFixed(1) + 's';
+}
+const div = document.createElement('div');
+div.className = 'stage-card ' + st.status;
+const nameEl = document.createElement('div');
+nameEl.className = 'stage-name';
+nameEl.textContent = st.name;
+const stateEl = document.createElement('div');
+stateEl.className = 'stage-state';
+stateEl.textContent = st.status;
+const timeEl = document.createElement('div');
+timeEl.className = 'stage-time';
+timeEl.textContent = sec;
+div.appendChild(nameEl);
+div.appendChild(stateEl);
+div.appendChild(timeEl);
+grid.appendChild(div);
+});
+}
+async function pollStatus() {
+try {
+const res = await fetch('/api/status');
+const ev = await res.json();
+if (ev.event_seq !== lastEventSeq) {
+const isInitial = lastEventSeq === 0;
+lastEventSeq = ev.event_seq;
+renderEvent(ev);
+if (!isInitial && ev.sound_trigger) {
+triggerSound(ev.sound_trigger);
+}
+}
+} catch (e) {}
+}
+async function postEvent(payload) {
+await fetch('/api/event', {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify(payload)
+});
+await pollStatus();
+}
+async function simulateFullRun(finalResult) {
+unlockAudio();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+await postEvent({ stage: 1, branch: 'main', commit: 'demo777' });
+await sleep(900);
+await postEvent({ stage: 2, branch: 'main', commit: 'demo777' });
+await sleep(900);
+await postEvent({ stage: 3, branch: 'main', commit: 'demo777' });
+await sleep(900);
+await postEvent({ stage: 4, branch: 'main', commit: 'demo777' });
+await sleep(900);
+if (finalResult === 'FAIL') {
+await postEvent({
+status: 'FAIL',
+branch: 'feat/bad',
+commit: 'bad999',
+reasons: ['CRITICAL CVE-2024-XXXX detected', 'Container runs as root']
+});
+} else {
+await postEvent({ status: 'PASS', branch: 'main', commit: 'demo777', reasons: [] });
+await sleep(800);
+await postEvent({ status: 'DEPLOYED', branch: 'main', commit: 'demo777' });
+}
+}
+setInterval(pollStatus, 800);
+setInterval(updateTimers, 100);
+pollStatus();
   </script>
 </body>
 </html>
